@@ -3,6 +3,7 @@ package privacy
 import (
 	"encoding/base64"
 	"encoding/json"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -151,6 +152,43 @@ func TestResetFingerprintSkipsMalformedXML(t *testing.T) {
 	}
 	if got := readFileForTest(t, bad); got != original {
 		t.Errorf("malformed file was modified")
+	}
+}
+
+func TestUpdateURLHostIsBlocked(t *testing.T) {
+	// The update endpoint carries the license key in its query string. hosts
+	// matches by hostname, so blocking update.appcom.think-cell.com covers
+	// every path and query under it, including this exact URL.
+	raw := "https://update.appcom.think-cell.com/?licensekey=XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("parse %s: %v", raw, err)
+	}
+	if u.Host != "update.appcom.think-cell.com" {
+		t.Fatalf("unexpected host %q", u.Host)
+	}
+	found := false
+	for _, d := range BlockedDomains {
+		if strings.EqualFold(d, u.Host) {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("update host %q is not in BlockedDomains", u.Host)
+	}
+
+	svc, _ := newTestService(t, false)
+	res := svc.SetDomainBlock(true)
+	if !res.OK {
+		t.Fatalf("SetDomainBlock(true) failed: %+v", res)
+	}
+	hosts := readFileForTest(t, svc.env.HostsPath)
+	if !strings.Contains(hosts, "0.0.0.0 update.appcom.think-cell.com") {
+		t.Errorf("hosts does not block the update host: %q", hosts)
+	}
+	if !svc.Status().DomainsBlocked {
+		t.Errorf("status does not report domains blocked")
 	}
 }
 

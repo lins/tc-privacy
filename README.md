@@ -1,4 +1,4 @@
-﻿# TC Privacy
+# TC Privacy
 
 [![Build](https://github.com/lins/tc-privacy/actions/workflows/build.yml/badge.svg)](https://github.com/lins/tc-privacy/actions/workflows/build.yml)
 
@@ -57,6 +57,8 @@ static.think-cell.com
 ```
 
 来源：`thinkcell-tools/docs/analysis.md` 中确认的 think-cell 15.x 更新、遥测、错误报告、素材库认证、Assist 与官网静态资源域名。
+
+> `https://update.appcom.think-cell.com/?licensekey=XXXXX-XXXXX-XXXXX-XXXXX-XXXXX` 这种带 `licensekey` 查询参数的更新上报 URL 同样会被拦截：hosts 按主机名匹配，`0.0.0.0 update.appcom.think-cell.com` 覆盖该主机下所有路径和查询参数。该域名自 v1.0.0 起就在屏蔽列表中。
 
 ## 界面
 
