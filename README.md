@@ -1,10 +1,21 @@
-﻿# TC Privacy
+# TC Privacy
 
 [![Build](https://github.com/lins/tc-privacy/actions/workflows/build.yml/badge.svg)](https://github.com/lins/tc-privacy/actions/workflows/build.yml)
 
 用 [MyGo](https://github.com/egoist/mygo) 原生 UI 写的 think-cell 隐私小工具：**重制设备指纹 → 关闭遥测 → hosts 域名屏蔽**，支持 Windows 与 macOS，纯 Go、无 WebView，单个可执行文件约 12 MB。
 
 ![开启状态](docs/preview-on.png)
+
+## 下载
+
+GitHub Releases（v1.0.0）：https://github.com/lins/tc-privacy/releases/tag/v1.0.0
+
+| 平台 | 文件 |
+|---|---|
+| Windows x64 安装包 | [TC-Privacy-1.0.0-Windows-x64-Setup.exe](https://github.com/lins/tc-privacy/releases/download/v1.0.0/TC-Privacy-1.0.0-Windows-x64-Setup.exe) |
+| Windows x64 便携版 | [TC-Privacy-1.0.0-Windows-x64-Portable.zip](https://github.com/lins/tc-privacy/releases/download/v1.0.0/TC-Privacy-1.0.0-Windows-x64-Portable.zip) |
+| macOS Universal（ad-hoc 签名） | [TC-Privacy-1.0.0-macOS-universal-adhoc.dmg](https://github.com/lins/tc-privacy/releases/download/v1.0.0/TC-Privacy-1.0.0-macOS-universal-adhoc.dmg) / [zip](https://github.com/lins/tc-privacy/releases/download/v1.0.0/TC-Privacy-1.0.0-macOS-universal-adhoc.zip) |
+| 校验和 | [SHA256SUMS.txt](https://github.com/lins/tc-privacy/releases/download/v1.0.0/SHA256SUMS.txt) |
 
 ## 功能
 
