@@ -1,0 +1,10 @@
+/build/
+/.mygo/
+/dist/
+/certs/
+mygo_windows_*.syso
+*.pfx
+*.p12
+*.cer
+*.key
+.env

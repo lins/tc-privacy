@@ -1,0 +1,174 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Read version
+        shell: pwsh
+        run: |
+          $version = (Get-Content mygo.json -Raw | ConvertFrom-Json).version
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Test
+        run: go test ./...
+
+      - name: Configure optional Windows code signing
+        shell: pwsh
+        env:
+          WIN_CERT_B64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WIN_CERT_B64)) {
+            Write-Host "WINDOWS_CERTIFICATE_BASE64 is not set; building unsigned."
+            exit 0
+          }
+          New-Item -ItemType Directory -Force certs | Out-Null
+          [IO.File]::WriteAllBytes("$PWD/certs/code-signing.pfx", [Convert]::FromBase64String($env:WIN_CERT_B64))
+          $cfg = Get-Content mygo.json -Raw | ConvertFrom-Json
+          $signing = [pscustomobject]@{
+            certificate  = "certs/code-signing.pfx"
+            timestampUrl = "http://timestamp.digicert.com"
+          }
+          $cfg | Add-Member -NotePropertyName windows -NotePropertyValue $signing -Force
+          $cfg | ConvertTo-Json -Depth 10 | Set-Content mygo.json -Encoding utf8
+          Write-Host "Windows code signing enabled from repository secrets."
+
+      - name: Build Windows app and installer
+        env:
+          MYGO_WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: go tool mygo build -platform windows/amd64
+
+      - name: Collect Windows artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          $installer = "build/windows-amd64/tc-privacy-setup-$env:VERSION-amd64.exe"
+          if (-not (Test-Path $installer)) { throw "Installer not found: $installer" }
+          Copy-Item $installer "out/TC-Privacy-$env:VERSION-Windows-x64-Setup.exe"
+
+          $portableDir = "build/portable/TC-Privacy-$env:VERSION-Windows-x64"
+          New-Item -ItemType Directory -Force $portableDir | Out-Null
+          Copy-Item "build/windows-amd64/TC Privacy.exe" $portableDir
+          foreach ($extra in @("icon.png", "icon.svg")) {
+            if (Test-Path "build/windows-amd64/$extra") { Copy-Item "build/windows-amd64/$extra" $portableDir }
+          }
+          Compress-Archive -Path $portableDir -DestinationPath "out/TC-Privacy-$env:VERSION-Windows-x64-Portable.zip" -Force
+
+          Get-ChildItem out | Select-Object Name, Length
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: out/*
+          if-no-files-found: error
+          retention-days: 14
+
+  macos:
+    name: macOS Universal
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Read version
+        run: |
+          VERSION=$(python3 -c 'import json; print(json.load(open("mygo.json"))["version"])')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build macOS universal app and dmg
+        run: go tool mygo build -platform darwin/universal
+
+      - name: Collect macOS artifacts
+        run: |
+          mkdir -p out
+          app="build/darwin-universal/TC Privacy.app"
+          dmg=$(find build/darwin-universal -maxdepth 1 -name '*.dmg' | head -n 1)
+          if [ -z "$dmg" ]; then echo "dmg not found"; ls -la build/darwin-universal; exit 1; fi
+          cp "$dmg" "out/TC-Privacy-${VERSION}-macOS-universal-adhoc.dmg"
+          ditto -c -k --keepParent "$app" "out/TC-Privacy-${VERSION}-macOS-universal-adhoc.zip"
+          ls -lh out
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: out/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+          path: release-assets
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-universal
+          path: release-assets
+
+      - name: Create checksums
+        working-directory: release-assets
+        run: |
+          ls -lh
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          NOTES=$(cat <<EOF
+          Automated build of TC Privacy ${TAG}.
+
+          - Windows x64: NSIS installer and portable zip.
+          - macOS Universal: ad-hoc signed dmg and app zip. Not notarized; sign and notarize with a Developer ID for public distribution.
+          - See SHA256SUMS.txt for checksums.
+          EOF
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --title "TC Privacy $TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" release-assets/* --title "TC Privacy $TAG" --notes "$NOTES"
+          fi

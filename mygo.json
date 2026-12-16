@@ -1,0 +1,6 @@
+{
+  "name": "TC Privacy",
+  "identifier": "com.thinkcelltools.tcprivacy",
+  "version": "1.0.0",
+  "out": "build"
+}
