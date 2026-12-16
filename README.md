@@ -1,4 +1,4 @@
-# TC Privacy
+﻿# TC Privacy
 
 [![Build](https://github.com/lins/tc-privacy/actions/workflows/build.yml/badge.svg)](https://github.com/lins/tc-privacy/actions/workflows/build.yml)
 
@@ -116,7 +116,7 @@ go tool mygo build -platform windows/amd64,darwin/universal
 
 工作流：[`.github/workflows/build.yml`](.github/workflows/build.yml)
 
-- **push / PR / 手动运行（workflow_dispatch）**：在 `windows-latest` 与 `macos-latest` 上分别测试并构建，运行结束后在 Actions 运行页面的 **Artifacts** 下载：
+- **push / PR / 手动运行（workflow_dispatch）**：在 `windows-latest` 与 `macos-15` 上分别测试并构建，运行结束后在 Actions 运行页面的 **Artifacts** 下载：
   - `windows-x64`：`TC-Privacy-1.0.0-Windows-x64-Setup.exe`、`TC-Privacy-1.0.0-Windows-x64-Portable.zip`
   - `macos-universal`：`TC-Privacy-1.0.0-macOS-universal-adhoc.dmg`、`TC-Privacy-1.0.0-macOS-universal-adhoc.zip`
 - **推送 `v*` 标签**：额外运行 `Publish GitHub Release`，把上述产物和 `SHA256SUMS.txt` 发布到 Releases，免登录直接下载：
